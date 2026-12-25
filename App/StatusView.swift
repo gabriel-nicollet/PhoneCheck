@@ -6,27 +6,11 @@ struct StatusView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    VStack(spacing: 8) {
-                        Image(systemName: stats.thermal.symbol)
-                            .font(.system(size: 56))
-                            .foregroundStyle(stats.thermal.color)
-                        Text(stats.thermal.label)
-                            .font(.largeTitle.bold())
-                        Text(stats.thermal.hint)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical)
-                }
-
-                Section {
-                    cpuRow
-                    memoryRow
-                    batteryRow
-                    storageRow
-                }
+                thermalSection
+                tilesSection
+                usageSection
+                stateSection
+                deviceSection
             }
             .navigationTitle("Status")
             .task {
@@ -38,48 +22,102 @@ struct StatusView: View {
         }
     }
 
-    private var cpuRow: some View {
-        meter("CPU",
-              text: stats.cpuUsage.map(percent) ?? "…",
-              value: stats.cpuUsage)
+    private var thermalSection: some View {
+        Section {
+            VStack(spacing: 8) {
+                Image(systemName: stats.thermal.symbol)
+                    .font(.system(size: 56))
+                    .foregroundStyle(stats.thermal.color)
+                Text(stats.thermal.label)
+                    .font(.largeTitle.bold())
+                Text(stats.thermal.hint)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical)
+        }
     }
 
-    private var memoryRow: some View {
-        let used = stats.memoryUsed
-        let total = stats.memoryTotal
-        return meter("RAM",
-                     text: used.map { "\(memory($0)) of \(memory(total))" } ?? "…",
-                     value: used.map { Double($0) / Double(total) })
+    private var tilesSection: some View {
+        Section {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 20) {
+                tile("Battery", value: batteryLevel.map(percent) ?? "–", symbol: "battery.100")
+                tile("Brightness", value: percent(stats.brightness), symbol: "sun.max")
+                tile("CPU", value: stats.cpuUsage.map(percent) ?? "–", symbol: "cpu")
+                tile("RAM", value: memoryFraction.map(percent) ?? "–", symbol: "memorychip")
+            }
+            .padding(.vertical, 8)
+        }
     }
 
-    private var batteryRow: some View {
-        let level = stats.batteryLevel < 0 ? nil : Double(stats.batteryLevel)
-        let state: String
+    private var usageSection: some View {
+        Section {
+            LabeledContent("RAM used", value: memoryText)
+            LabeledContent("Storage", value: storageText)
+        }
+    }
+
+    private var stateSection: some View {
+        Section {
+            LabeledContent("Charging", value: chargingText)
+            LabeledContent("Low Power Mode", value: stats.lowPowerMode ? "On" : "Off")
+            LabeledContent("Network", value: stats.network)
+            LabeledContent("Awake since restart", value: awakeText)
+        }
+    }
+
+    private var deviceSection: some View {
+        Section("Device") {
+            LabeledContent("Model", value: stats.modelIdentifier)
+            LabeledContent("iOS", value: stats.systemVersion)
+            LabeledContent("Resolution", value: stats.resolution)
+            LabeledContent("Max refresh rate", value: "\(stats.maxRefreshRate) Hz")
+            LabeledContent("CPU cores", value: "\(stats.cores)")
+        }
+    }
+
+    private func tile(_ title: String, value: String, symbol: String) -> some View {
+        VStack(spacing: 4) {
+            Label(title, systemImage: symbol)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.title.bold().monospacedDigit())
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var batteryLevel: Double? {
+        stats.batteryLevel < 0 ? nil : Double(stats.batteryLevel)
+    }
+
+    private var memoryFraction: Double? {
+        stats.memoryUsed.map { Double($0) / Double(stats.memoryTotal) }
+    }
+
+    private var memoryText: String {
+        guard let used = stats.memoryUsed else { return "–" }
+        return "\(memory(used)) of \(memory(stats.memoryTotal))"
+    }
+
+    private var storageText: String {
+        guard let free = stats.storageFree, let total = stats.storageTotal else { return "–" }
+        return "\(free.formatted(.byteCount(style: .file))) free of \(total.formatted(.byteCount(style: .file)))"
+    }
+
+    private var chargingText: String {
         switch stats.batteryState {
-        case .charging: state = ", charging"
-        case .full: state = ", full"
-        default: state = ""
+        case .charging: return "Charging"
+        case .full: return "Full"
+        case .unplugged: return "On battery"
+        default: return "Unknown"
         }
-        return meter("Battery",
-                     text: level.map { percent($0) + state } ?? "Unavailable",
-                     value: level)
     }
 
-    private var storageRow: some View {
-        var text = "…"
-        var value: Double?
-        if let free = stats.storageFree, let total = stats.storageTotal, total > 0 {
-            text = "\(free.formatted(.byteCount(style: .file))) free"
-            value = 1 - Double(free) / Double(total)
-        }
-        return meter("Storage", text: text, value: value)
-    }
-
-    private func meter(_ title: String, text: String, value: Double?) -> some View {
-        VStack(spacing: 6) {
-            LabeledContent(title, value: text)
-            ProgressView(value: min(max(value ?? 0, 0), 1))
-        }
+    private var awakeText: String {
+        let minutes = Int(stats.awakeTime) / 60
+        return "\(minutes / 1440) d \(minutes / 60 % 24) h \(minutes % 60) min"
     }
 
     private func percent(_ value: Double) -> String {

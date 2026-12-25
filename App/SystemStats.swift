@@ -1,4 +1,5 @@
 import Darwin
+import Network
 import Observation
 import UIKit
 import WidgetKit
@@ -14,7 +15,24 @@ final class SystemStats {
     var batteryState = UIDevice.BatteryState.unknown
     var storageFree: Int64?
     var storageTotal: Int64?
+    var brightness: Double = 0
+    var lowPowerMode = false
+    var awakeTime: TimeInterval = 0
+    var network = "…"
+    var resolution = "…"
+    var maxRefreshRate = 0
 
+    let cores = ProcessInfo.processInfo.processorCount
+    let systemVersion = UIDevice.current.systemVersion
+    let modelIdentifier: String = {
+        var info = utsname()
+        uname(&info)
+        return withUnsafeBytes(of: &info.machine) {
+            String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
+        }
+    }()
+
+    @ObservationIgnored private var pathMonitor: NWPathMonitor?
     @ObservationIgnored private let host = mach_host_self()
     @ObservationIgnored private var previousTicks: [UInt32]?
 
@@ -28,6 +46,37 @@ final class SystemStats {
         readMemory()
         readBattery()
         readStorage()
+        readDevice()
+        readNetwork()
+    }
+
+    private func readDevice() {
+        lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+        awakeTime = ProcessInfo.processInfo.systemUptime
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
+        let screen = scene.screen
+        brightness = Double(screen.brightness)
+        resolution = "\(Int(screen.nativeBounds.width)) × \(Int(screen.nativeBounds.height))"
+        maxRefreshRate = screen.maximumFramesPerSecond
+    }
+
+    private func readNetwork() {
+        guard let monitor = pathMonitor else {
+            let monitor = NWPathMonitor()
+            monitor.start(queue: DispatchQueue.global(qos: .utility))
+            pathMonitor = monitor
+            return
+        }
+        let path = monitor.currentPath
+        if path.status != .satisfied {
+            network = "Offline"
+        } else if path.usesInterfaceType(.wifi) {
+            network = "Wi-Fi"
+        } else if path.usesInterfaceType(.cellular) {
+            network = "Cellular"
+        } else {
+            network = "Other"
+        }
     }
 
     private func readCPU() {

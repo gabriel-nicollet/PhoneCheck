@@ -5,8 +5,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.2"
+    CURRENT_PROJECT_VERSION: "2"
     TARGETED_DEVICE_FAMILY: "1"
 targets:
   PhoneCheck:
@@ -21,6 +21,9 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSMotionUsageDescription: Used to show barometer readings.
+        NSLocationWhenInUseUsageDescription: Used by the compass to find true north.
+        NSMicrophoneUsageDescription: Used by the pickup lamp to react to sound. Nothing is saved.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gabriel.phonecheck

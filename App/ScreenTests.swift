@@ -9,6 +9,18 @@ struct TestRunner: View {
 
     var body: some View {
         if judging {
+            verdict
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay { GlowBorder() }
+        } else {
+            running
+                .statusBarHidden()
+                .persistentSystemOverlays(.hidden)
+                .defersSystemGestures(on: .all)
+        }
+    }
+
+    private var verdict: some View {
             VStack(spacing: 16) {
                 Text(test.title).font(.title.bold())
                 Text("Did it work properly?")
@@ -21,12 +33,6 @@ struct TestRunner: View {
                 Button("Skip") { onResult(nil) }
             }
             .controlSize(.large)
-        } else {
-            running
-                .statusBarHidden()
-                .persistentSystemOverlays(.hidden)
-                .defersSystemGestures(on: .all)
-        }
     }
 
     @ViewBuilder private var running: some View {
